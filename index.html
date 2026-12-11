@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chatcord</title>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+:root{--bg0:#1e1f22;--bg1:#2b2d31;--bg2:#313338;--bg3:#383a40;--tx:#dbdee1;--mut:#949ba4;--acc:#5865f2;--grn:#23a55a;--red:#f23f43}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--bg2);color:var(--tx);font:15px/1.4 "gg sans","Segoe UI",system-ui,sans-serif;overflow:hidden}
+button{font:inherit;cursor:pointer;border:0;border-radius:4px;padding:8px 14px;background:var(--acc);color:#fff}
+button.g{background:var(--bg3);color:var(--tx)}button.r{background:var(--red)}button.ok{background:var(--grn)}
+input{font:inherit;background:var(--bg0);color:var(--tx);border:0;border-radius:4px;padding:10px;width:100%;outline:2px solid transparent}
+input:focus-visible,button:focus-visible{outline:2px solid #00a8fc}
+#auth{height:100%;display:grid;place-items:center;background:var(--acc)}
+#auth form,#auth .box{background:var(--bg2);padding:28px;border-radius:6px;width:min(380px,92vw);display:grid;gap:12px}
+#auth h1{text-align:center;font-size:22px}#err{color:#ff8a8d;min-height:20px;font-size:13px}
+.row{display:flex;gap:8px}.row>*{flex:1}
+#app{display:none;height:100%;grid-template-columns:72px 250px 1fr;padding-top:env(safe-area-inset-top,0px)}
+#rail{background:var(--bg0);display:flex;flex-direction:column;align-items:center;padding:12px 0;gap:8px}
+.logo{width:48px;height:48px;border-radius:16px;background:var(--acc);display:grid;place-items:center;font-weight:700;font-size:20px}
+#side{background:var(--bg1);display:flex;flex-direction:column;min-height:0}
+#side h3{font-size:12px;color:var(--mut);padding:14px 12px 6px;font-weight:600}
+#add{padding:12px;display:grid;gap:6px;border-bottom:1px solid var(--bg0)}
+#lists{flex:1;overflow:auto}
+.fr{display:flex;align-items:center;gap:10px;padding:7px 10px;margin:1px 8px;border-radius:4px;cursor:pointer}
+.fr:hover,.fr.on{background:var(--bg3)}
+.av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;position:relative;flex:none}
+.av i{position:absolute;right:-2px;bottom:-2px;width:12px;height:12px;border-radius:50%;background:#80848e;border:3px solid var(--bg1)}
+.av i.on{background:var(--grn)}
+.fr b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.badge{background:var(--red);border-radius:9px;font-size:12px;padding:0 6px;color:#fff}
+.req{display:flex;align-items:center;gap:6px;padding:6px 12px}.req span{flex:1}.req button{padding:4px 9px}
+#me{background:#232428;padding:8px 10px;display:flex;align-items:center;gap:10px;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+#me b{flex:1}
+#main{display:flex;flex-direction:column;min-width:0;min-height:0}
+#top{height:48px;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--bg0);flex:none}
+#top b{flex:1}
+#msgs{flex:1;overflow:auto;padding:16px}
+.m{display:flex;gap:12px;margin-bottom:14px}.m p{white-space:pre-wrap;word-break:break-word}
+.m small{color:var(--mut);margin-left:6px;font-size:12px}
+#empty{display:grid;place-items:center;height:100%;color:var(--mut);text-align:center;padding:20px}
+#send{padding:0 16px 16px;flex:none}#send input{background:var(--bg3);padding:12px}
+#call{position:fixed;inset:0;background:#000d;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:9}
+#call video{max-width:90vw;max-height:60vh;background:#000;border-radius:8px}
+#rv:not([srcObject]){min-height:0}
+#toast{position:fixed;right:16px;bottom:16px;background:var(--bg0);padding:12px 16px;border-radius:6px;display:none;gap:8px;align-items:center;z-index:10}
+@media(max-width:700px){#app{grid-template-columns:1fr}#rail{display:none}#main{display:none}#app.chat #side{display:none}#app.chat #main{display:flex}#back{display:inline-block!important}}
+#back{display:none}
+</style>
+</head>
+<body>
+
+<div id="auth"><form id="af">
+  <h1>Welcome to Chatcord</h1>
+  <input id="u" placeholder="Username" autocomplete="username" maxlength="20" required>
+  <input id="p" type="password" placeholder="Password" autocomplete="current-password" required>
+  <div id="err"></div>
+  <div class="row"><button type="submit" id="li">Log in</button><button type="button" class="g" id="su">Sign up</button></div>
+</form></div>
+
+<div id="app">
+  <div id="rail"><div class="logo">C</div></div>
+  <div id="side">
+    <div id="add"><input id="fu" placeholder="Add friend by username"><button id="fb">Send friend request</button></div>
+    <div id="lists"></div>
+    <div id="me"><div class="av" id="mav"></div><b id="mn"></b><button class="g" id="lo">Log out</button></div>
+  </div>
+  <div id="main">
+    <div id="top"><button class="g" id="back">Back</button><b id="ct">Select a friend</b>
+      <button class="g" id="ca" disabled>Voice call</button><button class="g" id="cv" disabled>Video call</button></div>
+    <div id="msgs"><div id="empty">Add a friend, then pick them from the list to start a direct message.</div></div>
+    <form id="send"><input id="mi" placeholder="Message" autocomplete="off" disabled></form>
+  </div>
+</div>
+
+<div id="call">
+  <div id="cn" style="font-size:20px"></div>
+  <video id="rv" autoplay playsinline></video>
+  <video id="lv" autoplay playsinline muted style="max-height:20vh"></video>
+  <div class="row" style="flex:none"><button class="g" id="mute">Mute</button><button class="r" id="hang">Hang up</button></div>
+</div>
+<div id="toast"><span id="tt"></span><button class="ok" id="yes">Accept</button><button class="r" id="no">Decline</button></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const K='cc_users',S='cc_me';
+const ld=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let me,data,peer,cur=null,conns={},online={},unread={},call=null,stream=null,pendingCall=null;
+const color=n=>`hsl(${[...n].reduce((a,c)=>a+c.charCodeAt(0)*31,0)%360} 55% 45%)`;
+const av=(n,dot)=>{const d=document.createElement('div');d.className='av';d.style.background=color(n);d.textContent=n[0].toUpperCase();
+  if(dot){const i=document.createElement('i');i.className=online[n]?'on':'';d.append(i)}return d};
+const save=()=>sv('cc_d_'+me,data);
+async function hash(n,p){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(n+':'+p));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+
+/* accounts */
+async function auth(signup){
+  const n=$('u').value.trim().toLowerCase(),p=$('p').value;
+  if(!/^[a-z0-9_]{3,20}$/.test(n)){$('err').textContent='Use 3–20 letters, numbers or underscores.';return}
+  if(p.length<4){$('err').textContent='Password needs at least 4 characters.';return}
+  const users=ld(K,{}),h=await hash(n,p);
+  if(signup){if(users[n]){$('err').textContent='That username is taken on this device.';return}users[n]=h;sv(K,users)}
+  else if(users[n]!==h){$('err').textContent='Wrong username or password.';return}
+  sv(S,n);start(n);
+}
+$('af').onsubmit=e=>{e.preventDefault();auth(false)};$('su').onclick=()=>auth(true);
+$('lo').onclick=()=>{localStorage.removeItem(S);location.reload()};
+
+function start(n){
+  me=n;data=ld('cc_d_'+me,{friends:[],pending:[],msgs:{}});
+  $('auth').style.display='none';$('app').style.display='grid';
+  $('mn').textContent=me;$('mav').replaceWith(Object.assign(av(me),{id:'mav'}));
+  peer=new Peer('chatcord-'+me);
+  peer.on('connection',c=>wire(c));
+  peer.on('call',onCall);
+  peer.on('error',e=>{if(e.type==='unavailable-id')toast('This account is already open in another tab or device.',1);
+    else if(['network','server-error','socket-error','socket-closed'].includes(e.type))toast('Can’t reach the connection server from this host, so messages and calls are unavailable. Host the file on GitHub Pages instead.',1)});
+  peer.on('open',()=>{poll();setInterval(poll,15000)});
+  render();
+}
+const pid=n=>'chatcord-'+n;
+function poll(){data.friends.forEach(f=>{if(!conns[f]||!conns[f].open)link(f)})}
+function link(f,cb){const c=peer.connect(pid(f),{reliable:true});wire(c,cb)}
+function wire(c,cb){
+  const nm=c.peer.replace('chatcord-','');
+  c.on('open',()=>{conns[nm]=c;online[nm]=true;render();cb&&cb(c)});
+  c.on('close',()=>{online[nm]=false;render()});c.on('error',()=>{online[nm]=false});
+  c.on('data',d=>recv(nm,d));
+}
+function out(f,obj,tries=0){
+  const c=conns[f];
+  if(c&&c.open){c.send(obj);return true}
+  link(f,c2=>c2.send(obj));return false;
+}
+function recv(n,d){
+  if(!d||typeof d!=='object')return;
+  if(d.t==='req'&&!data.friends.includes(n)&&!data.pending.includes(n)){data.pending.push(n);toast(n+' sent you a friend request.')}
+  else if(d.t==='req'&&data.friends.includes(n))out(n,{t:'acc'});
+  else if(d.t==='acc'&&!data.friends.includes(n)){data.friends.push(n);toast(n+' accepted your friend request.')}
+  else if(d.t==='msg'&&data.friends.includes(n)&&typeof d.x==='string'){
+    (data.msgs[n]=data.msgs[n]||[]).push({f:n,x:d.x.slice(0,2000),at:Date.now()});
+    if(cur!==n)unread[n]=(unread[n]||0)+1}
+  save();render();
+}
+
+/* friends */
+$('fb').onclick=()=>{
+  const n=$('fu').value.trim().toLowerCase();if(!n||n===me)return;
+  if(data.friends.includes(n)){toast('You’re already friends with '+n+'.');return}
+  out(n,{t:'req'});toast('Request sent to '+n+'. They need to be online to receive it.');$('fu').value=''};
+function accept(n){data.pending=data.pending.filter(x=>x!==n);if(!data.friends.includes(n))data.friends.push(n);save();out(n,{t:'acc'});render()}
+function decline(n){data.pending=data.pending.filter(x=>x!==n);save();render()}
+
+/* render */
+function render(){
+  const L=$('lists');L.textContent='';
+  if(data.pending.length){const h=document.createElement('h3');h.textContent='Friend requests';L.append(h);
+    data.pending.forEach(n=>{const r=document.createElement('div');r.className='req';const s=document.createElement('span');s.textContent=n;
+      const a=document.createElement('button');a.className='ok';a.textContent='Accept';a.onclick=()=>accept(n);
+      const d=document.createElement('button');d.className='g';d.textContent='Ignore';d.onclick=()=>decline(n);r.append(s,a,d);L.append(r)})}
+  const h=document.createElement('h3');h.textContent='Direct messages';L.append(h);
+  if(!data.friends.length){const p=document.createElement('div');p.style.cssText='padding:8px 12px;color:var(--mut)';p.textContent='No friends yet. Add one above.';L.append(p)}
+  [...data.friends].sort((a,b)=>(online[b]|0)-(online[a]|0)||a.localeCompare(b)).forEach(n=>{
+    const r=document.createElement('div');r.className='fr'+(cur===n?' on':'');r.append(av(n,1));
+    const b=document.createElement('b');b.textContent=n;r.append(b);
+    if(unread[n]){const k=document.createElement('span');k.className='badge';k.textContent=unread[n];r.append(k)}
+    r.onclick=()=>open(n);L.append(r)});
+  drawMsgs();
+}
+function open(n){cur=n;unread[n]=0;$('app').classList.add('chat');render()}
+$('back').onclick=()=>{cur=null;$('app').classList.remove('chat');render()};
+function drawMsgs(){
+  const M=$('msgs'),has=!!cur;
+  $('ct').textContent=has?cur:'Select a friend';$('mi').disabled=$('ca').disabled=$('cv').disabled=!has;
+  M.textContent='';
+  if(!has){const e=document.createElement('div');e.id='empty';e.textContent='Add a friend, then pick them from the list to start a direct message.';M.append(e);return}
+  (data.msgs[cur]||[]).forEach(m=>{
+    const r=document.createElement('div');r.className='m';r.append(av(m.f));
+    const w=document.createElement('div'),t=document.createElement('b');t.textContent=m.f;
+    const s=document.createElement('small');s.textContent=new Date(m.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+    const p=document.createElement('p');p.textContent=m.x;w.append(t,s,p);r.append(w);M.append(r)});
+  M.scrollTop=M.scrollHeight;
+}
+$('send').onsubmit=e=>{
+  e.preventDefault();const x=$('mi').value.trim();if(!x||!cur)return;
+  (data.msgs[cur]=data.msgs[cur]||[]).push({f:me,x,at:Date.now()});save();
+  if(!out(cur,{t:'msg',x}))toast(cur+' looks offline. Message sent when a connection opens.');
+  $('mi').value='';drawMsgs();
+};
+
+/* calls */
+function toast(t,persist){$('tt').textContent=t;$('yes').style.display=$('no').style.display='none';$('toast').style.display='flex';
+  clearTimeout(toast.h);if(!persist)toast.h=setTimeout(()=>$('toast').style.display='none',4500)}
+async function media(video){
+  try{return await navigator.mediaDevices.getUserMedia({audio:true,video:!!video})}
+  catch(e){toast('Allow microphone'+(video?' and camera':'')+' access to place calls.');return null}
+}
+async function dial(video){
+  if(!cur)return;stream=await media(video);if(!stream)return;
+  call=peer.call(pid(cur),stream,{metadata:{video}});
+  call.on('stream',showCall);call.on('close',endCall);call.on('error',endCall);
+  $('cn').textContent='Calling '+cur+'…';$('lv').srcObject=stream;$('call').style.display='flex';
+}
+$('ca').onclick=()=>dial(false);$('cv').onclick=()=>dial(true);
+function showCall(rs){$('rv').srcObject=rs;$('rv').play&&$('rv').play().catch(()=>{});$('cn').textContent='In call with '+call.peer.replace('chatcord-','')}
+function onCall(c){
+  const n=c.peer.replace('chatcord-','');
+  if(!data.friends.includes(n)||call){c.close();return}
+  pendingCall=c;$('tt').textContent='Incoming '+(c.metadata&&c.metadata.video?'video':'voice')+' call from '+n;
+  $('yes').style.display=$('no').style.display='';$('toast').style.display='flex';
+}
+$('yes').onclick=async()=>{
+  const c=pendingCall;$('toast').style.display='none';if(!c)return;
+  stream=await media(c.metadata&&c.metadata.video);if(!stream){c.close();return}
+  call=c;c.answer(stream);c.on('stream',showCall);c.on('close',endCall);
+  $('lv').srcObject=stream;$('call').style.display='flex';pendingCall=null};
+$('no').onclick=()=>{pendingCall&&pendingCall.close();pendingCall=null;$('toast').style.display='none'};
+function endCall(){
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+  stream=null;call=null;$('rv').srcObject=null;$('lv').srcObject=null;$('call').style.display='none';$('mute').textContent='Mute'}
+$('hang').onclick=()=>{call&&call.close();endCall()};
+$('mute').onclick=()=>{if(!stream)return;const t=stream.getAudioTracks()[0];t.enabled=!t.enabled;$('mute').textContent=t.enabled?'Mute':'Unmute'};
+
+const s=ld(S,null);if(s&&ld(K,{})[s])start(s);
+</script>
+</body>
+</html>
